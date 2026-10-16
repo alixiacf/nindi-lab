@@ -1,0 +1,1345 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NINDI Lab v5 · Morphogenesis · C(t) and clusters</title>
+<style>
+  :root{
+    --bg:#0b0e16; --panel:#121624; --panel2:#0e1220; --border:#232a3d;
+    --text:#dce3f2; --muted:#8b95ad; --accent:#7dd3fc; --accent2:#f0abfc;
+    --pos:#ff5a47; --neg:#3d78ff; --ok:#34d399; --warn:#fbbf24; --bad:#f87171;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--text);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:14px}
+  h1{font-size:19px;margin:0;letter-spacing:.3px}
+  h1 small{color:var(--muted);font-weight:400;font-size:12px;display:block;margin-top:2px}
+  header{display:flex;align-items:center;gap:18px;flex-wrap:wrap;
+    padding:14px 18px;border-bottom:1px solid var(--border);background:var(--panel2)}
+  .brand{margin-right:auto}
+  .readout{display:flex;flex-direction:column;align-items:flex-start;min-width:110px}
+  .readout .lbl{font-size:10px;letter-spacing:1.4px;color:var(--muted);text-transform:uppercase}
+  .readout .val{font-family:ui-monospace,Consolas,monospace;font-size:22px;font-weight:600}
+  .badge{padding:4px 12px;border-radius:999px;font-size:12px;font-weight:600;border:1px solid var(--border)}
+  .badge.disperso{background:#1c2030;color:#9aa5bd}
+  .badge.transicion{background:#2a2410;color:var(--warn)}
+  .badge.quimero{background:#241a33;color:var(--accent2)}
+  .badge.cristal{background:#0f2b25;color:var(--ok)}
+  button{background:#1a2136;color:var(--text);border:1px solid var(--border);
+    padding:7px 14px;border-radius:8px;cursor:pointer;font-size:13px;font-weight:600}
+  button:hover{border-color:var(--accent);color:var(--accent)}
+  button.primary{background:#123a52;border-color:#1e5f82;color:#c8f0ff}
+  button.primary:hover{background:#175a7d;color:#fff}
+  .btnrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  #app{display:grid;grid-template-columns:660px 556px 330px 350px;gap:14px;padding:14px;
+    max-width:2000px;margin:auto}
+  #rightCol{grid-column:3/5}
+  #paramCard .slidergrid{display:grid;grid-template-columns:1fr 1fr;gap:0 24px}
+  #kSpark{width:100%;height:110px}
+  @media(max-width:1940px){#app{grid-template-columns:660px 556px 330px}
+    #rightCol{grid-column:auto}#paramCard .slidergrid{grid-template-columns:1fr}}
+  @media(max-width:1580px){#app{grid-template-columns:660px 556px}}
+  @media(max-width:1270px){#app{grid-template-columns:1fr;justify-items:center}}
+  .clusT{width:100%;border-collapse:collapse;font-family:ui-monospace,monospace;font-size:11px}
+  .clusT th{color:var(--muted);font-weight:600;text-align:right;padding:4px 6px;border-bottom:1px solid var(--border)}
+  .clusT th:first-child{text-align:left}
+  .clusT td{padding:4px 6px;text-align:right;border-bottom:1px solid #1a2136}
+  .clusT td:first-child{text-align:left;font-weight:700}
+  .feed{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:4px;max-height:150px;overflow:auto}
+  .feed li{font-family:ui-monospace,monospace;font-size:10.5px;color:var(--muted);line-height:1.45}
+  .feed .cap{color:var(--ok)}
+  .feed .esc{color:var(--pos)}
+  .feed .nace{color:var(--accent)}
+  .feed .muere{color:#55607a}
+  .feed .fusiona{color:var(--accent2)}
+  .swatch{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:baseline}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:12px}
+  .card h2{font-size:12px;margin:0 0 10px;color:var(--muted);letter-spacing:1.2px;
+    text-transform:uppercase;font-weight:600;display:flex;justify-content:space-between;align-items:center}
+  .col{display:flex;flex-direction:column;gap:14px;min-width:0}
+  #space{border-radius:10px;cursor:crosshair;display:block}
+  .legend{display:flex;align-items:center;gap:10px;margin-top:9px;font-size:11px;color:var(--muted)}
+  .huebar{flex:1;height:10px;border-radius:5px;
+    background:linear-gradient(90deg,hsl(0,80%,55%),hsl(60,80%,55%),hsl(120,80%,55%),hsl(180,80%,55%),hsl(240,80%,55%),hsl(300,80%,55%),hsl(360,80%,55%))}
+  .diagrow{display:flex;gap:12px}
+  .matrow{display:flex;gap:10px}
+  .matbox{display:flex;flex-direction:column;gap:6px;align-items:center}
+  .matbox canvas{border:1px solid var(--border);border-radius:8px;cursor:crosshair}
+  .matbox .cap{font-size:11px;color:var(--muted);text-align:center;line-height:1.35}
+  .matbox .cap b{color:var(--text)}
+  .slider{display:grid;grid-template-columns:1fr 62px;gap:4px 8px;margin-bottom:9px;align-items:center}
+  .slider label{grid-column:1/3;font-size:11.5px;color:var(--muted);display:flex;justify-content:space-between}
+  .slider label output{color:var(--accent);font-family:ui-monospace,monospace;font-weight:600}
+  .slider input[type=range]{grid-column:1/3;width:100%;accent-color:var(--accent);height:18px}
+  .chk{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--muted);margin:3px 0;cursor:pointer}
+  .chk input{accent-color:var(--accent)}
+  .chk select{background:#1a2136;color:var(--text);border:1px solid var(--border);border-radius:6px;padding:3px 6px;font-size:12px}
+  select{background:#1a2136;color:var(--text);border:1px solid var(--border);border-radius:6px;padding:4px 8px;font-size:12px}
+  .presets{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+  .presets button{padding:5px 10px;font-size:11.5px}
+  details{border:1px solid var(--border);border-radius:10px;padding:8px 12px;margin-bottom:12px;background:var(--panel2)}
+  details summary{cursor:pointer;font-size:12.5px;font-weight:600;color:var(--accent)}
+  details .eq{font-family:ui-monospace,Consolas,monospace;font-size:12px;color:var(--text);
+    padding:7px 0 2px;line-height:1.9;border-bottom:1px dashed var(--border)}
+  details .eq:last-child{border-bottom:none}
+  details .eq sub{color:var(--muted)}
+  details p{font-size:11.5px;color:var(--muted);margin:6px 0 2px;line-height:1.5}
+  .chips{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px}
+  .chip{background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:5px 9px;
+    display:flex;justify-content:space-between;align-items:center}
+  .chip .k{font-size:10.5px;color:var(--muted)}
+  .chip .v{font-family:ui-monospace,monospace;font-size:12px;font-weight:600;color:var(--accent)}
+  #inspWrap{max-height:300px;overflow:auto;border:1px solid var(--border);border-radius:8px}
+  table{width:100%;border-collapse:collapse;font-family:ui-monospace,monospace;font-size:11.5px}
+  thead th{position:sticky;top:0;background:#1a2136;color:var(--muted);font-weight:600;
+    padding:6px 8px;text-align:right;border-bottom:1px solid var(--border)}
+  thead th:first-child{text-align:left}
+  td{padding:4px 8px;text-align:right;border-bottom:1px solid #1a2136;color:var(--text)}
+  td:first-child{text-align:left;color:var(--muted)}
+  tr.out td{color:#55607a}
+  td.pos{color:var(--pos);font-weight:600}
+  td.neg{color:#7d9dff;font-weight:600}
+  #tip{position:fixed;z-index:50;background:#0d1120;border:1px solid var(--accent);
+    border-radius:8px;padding:7px 10px;font-family:ui-monospace,monospace;font-size:11.5px;
+    pointer-events:none;display:none;line-height:1.6;box-shadow:0 6px 24px #0009}
+  #tip b{color:var(--accent)}
+  .hint{font-size:11px;color:var(--muted);margin-top:8px;line-height:1.5}
+  kbd{background:#1a2136;border:1px solid var(--border);border-radius:4px;padding:1px 5px;font-size:10px;font-family:ui-monospace}
+  .csvnote{font-size:10.5px;color:var(--muted)}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <h1>NINDI Lab v5 · Morphogenesis <small>C(t) = largest coacervate fraction (Eq. 7) </small> </h1>
+  </div>
+  <div class="readout"><span class="lbl">Order R</span><span class="val" id="rVal" style="color:var(--accent)">—</span></div>
+  <div class="readout"><span class="lbl">Mean phase Ψ</span><span class="val" id="psiVal" style="font-size:16px">—</span></div>
+  <div class="readout"><span class="lbl">T</span><span class="val" id="tickVal" style="font-size:16px;color:var(--muted)">0</span></div>
+  <span class="badge disperso" id="regBadge">Disperso</span>
+  <select id="selEngine" title="Motor de simulación">
+    <option value="js">Engine: JS (browser)</option>
+    <option value="gpu">Engine: GPU · PyTorch (artai_gpu)</option>
+  </select>
+  <span class="badge transicion" id="devBadge">JS local</span>
+  <div class="btnrow">
+    <button class="primary" id="btnPlay">⏸ Pause</button>
+    <button id="btnStep">⏭ Step</button>
+    <button id="btnReset">↺ Reset</button>
+    <button id="btnNew">🎲 New</button>
+  </div>
+</header>
+
+<div id="app">
+  <div class="col">
+    <div class="card">
+      <h2>Physical space <span style="letter-spacing:0;text-transform:none;color:#55607a" id="selInfo">click: select particle</span></h2>
+      <canvas id="space"></canvas>
+      <div class="legend">
+        <span>θ = 0</span><div class="huebar"></div><span>2π</span>
+        <span style="margin-left:12px">inner ring: R<sub>collision</sub> · outer: R<sub>echo</sub> · link <span style="color:var(--pos)">red</span>/<span style="color:#7d9dff">blue</span> = sin(Δθ) &gt;0 / &lt;0</span>
+      </div>
+      <div class="hint">Click a particle to inspect its matrices row by row. <kbd>space</kbd> play/pause · <kbd>S</kbd> one step · <kbd>R</kbd> reset. GPU engine: <code>conda run -n artai_gpu python nindis_server.py</code> → open <code>http://localhost:8765</code></div>
+    </div>
+
+    <div class="card">
+      <h2>C(t) · largest coacervate fraction <span style="letter-spacing:0;text-transform:none;color:#55607a" id="cNow">–</span></h2>
+      <canvas id="cPlot"></canvas>
+      <h2 style="margin-top:12px">n(t) · number of components <span style="letter-spacing:0;text-transform:none;color:#55607a" id="nNow">–</span></h2>
+      <canvas id="nPlot"></canvas>
+      <p class="mini" style="margin-top:8px">Color = cluster identity (nomads in gray) · switch to <b>phase θ</b> with the Parameters checkbox to see Kuramoto coupling.</p>
+    </div>
+
+
+    <div class="card">
+      <details open>
+        <summary>Modelo · tres capas</summary>
+        <div class="eq">dθ<sub>i</sub>/dt = ω<sub>i</sub> + (K<sub>θ</sub>/N<sub>i</sub>) Σ<sub>j∈𝒩</sub> sin(θ<sub>j</sub>−θ<sub>i</sub>)</div>
+        <div class="eq">dφ<sub>i</sub>/dt = (K<sub>v</sub>/N<sub>i</sub>) Σ<sub>j∈𝒩</sub> sin(θ<sub>j</sub>−θ<sub>i</sub>)</div>
+        <div class="eq"><b>v</b><sub>i</sub> = S·v̂(φ<sub>i</sub>) + Σ<sub>j∈𝒩</sub><sup>col</sup> <b>F</b><sub>ij</sub> → renorm. a S</div>
+        <div class="eq"><b>F</b><sub>ij</sub> = s<sub>force</sub>·F·(R<sub>col</sub>−d<sub>ij</sub>)/(d<sub>ij</sub>+ε)·<b>r̂</b><sub>ij</sub></div>
+        <div class="eq">R·e<sup>iΨ</sup> = (1/N) Σ<sub>i</sub> e<sup>iθ<sub>i</sub></sup></div>
+      </details>
+    </div>
+
+  </div>
+
+  <div class="col">
+    <div class="card">
+      <h2>Coherence diagnostics</h2>
+      <div class="diagrow">
+        <canvas id="orderC"></canvas>
+        <canvas id="phasorC"></canvas>
+      </div>
+      <div class="hint" style="margin-top:6px">R = |1/N Σ e<sup>iθ</sup>| : <span style="color:#9aa5bd">gas &lt; 0.2</span> · <span style="color:var(--accent2)">chimeric 0.3–0.7</span> · <span style="color:var(--ok)">crystallization → 1</span></div>
+    </div>
+
+    <div class="card">
+      <h2>Step matrices (N×N) <span style="letter-spacing:0;text-transform:none;color:#55607a">hover = value · click row = select</span></h2>
+      <div class="matrow">
+        <div class="matbox"><canvas id="mDist"></canvas><div class="cap"><b>M¹ dist</b><br>d<sub>ij</sub> toroidal</div></div>
+        <div class="matbox"><canvas id="mMask"></canvas><div class="cap"><b>M² mask</b><br>1 if d<sub>ij</sub> &lt; R<sub>eco</sub></div></div>
+        <div class="matbox"><canvas id="mSin"></canvas><div class="cap"><b>M³ coupling</b><br>sin(θ<sub>j</sub>−θ<sub>i</sub>)</div></div>
+      </div>
+      <div class="hint" style="margin-top:8px">M³: <span style="color:#7d9dff">blue</span> = j trails behind i · <span style="color:var(--pos)">red</span> = j runs ahead · highlighted row/column = selected particle.</div>
+    </div>
+
+    <div class="card">
+      <h2>Size distribution <span style="letter-spacing:0;text-transform:none;color:#55607a" id="histNow">–</span></h2>
+      <canvas id="histPlot2"></canvas>
+      <div class="hint" style="margin-top:6px">Size of each coacervate (bars by cluster identity, black numbers). Watch whether the partition is egalitarian or fat ones emerge: the mode deviation.</div>
+    </div>
+
+    <div class="card">
+      <h2>Live clusters <span style="letter-spacing:0;text-transform:none;color:#55607a">ID · N · age · capt · esc · R_c · drift</span></h2>
+      <table class="clusT">
+        <thead><tr><th>ID</th><th>N</th><th>age</th><th>capt</th><th>esc</th><th>R_c</th><th>drift</th></tr></thead>
+        <tbody id="clusBody"></tbody>
+      </table>
+      <p class="mini" style="margin-top:8px"><b>Event feed</b> · Δθ = nomad–chorus phase difference at contact (empirical measurement of Δθ<sub>c</sub>)</p>
+      <p class="mini" id="dthTxt" style="margin:4px 0 0">captures: – · escapes: –</p>
+      <ul class="feed" id="feed"></ul>
+    </div>
+  </div>
+
+  <div class="col" id="rightCol">
+    <div class="card" id="contactCard">
+      <h2>Contact details · particle #<span id="selId2">–</span> <span style="letter-spacing:0;text-transform:none;color:#55607a">traces one particle composing the NINDI, not the whole entity · click the space to choose</span></h2>
+      <div class="chips">
+        <div class="chip"><span class="k">Δθ vs nearest chorus</span><span class="v" id="kDth">–</span></div>
+        <div class="chip"><span class="k">chorus</span><span class="v" id="kCoro">–</span></div>
+        <div class="chip"><span class="k">N_i in range</span><span class="v" id="kNn">–</span></div>
+        <div class="chip"><span class="k">Σ sin(Δθ)</span><span class="v" id="kSum">–</span></div>
+        <div class="chip"><span class="k">torque dφ/dt</span><span class="v" id="kTq">–</span></div>
+        <div class="chip"><span class="k">dθ/dt</span><span class="v" id="kDthdt">–</span></div>
+      </div>
+      <canvas id="kSpark"></canvas>
+      <p class="mini"><b>blue</b> = torque dφ/dt (rad/tick, spike = elastic scattering, 0 = phagocytosis) · <b>orange</b> = Δθ vs nearest chorus (0…π) · blue scale self-adjusts with decay.</p>
+    </div>
+
+    <div class="card" id="paramCard">
+    <h2>Parameters
+      <span style="letter-spacing:0;text-transform:none">
+        <button id="btnCsv" title="Downloads the matrices of the last integrated step as CSV">⤓ CSV matrices</button>
+      </span>
+    </h2>
+    <div class="presets">
+      <button data-p="gas">◦ Gas (paper §3.1)</button>
+      <button data-p="quimero">⬡ Chimera (paper §3.2)</button>
+      <button data-p="cristal">❄ Coacervates (paper §3.3)</button>
+    </div>
+    <p class="csvnote" style="margin-bottom:10px">Note: with mobile spatial neighbors the system synchronizes earlier than the global Kuramoto; the paper's K_θ=2.5 already crystallizes here, so the Chimera preset uses K_θ≈1.3 (sweep: R̄≈0.61, σ_R≈0.23). Lower σ_ω to see locking.</p>
+    <div class="slidergrid" id="controls"></div>
+    <label class="chk"><input type="checkbox" id="chkTrails"> trails</label>
+    <label class="chk"><input type="checkbox" id="chkArrows" checked> velocity arrows</label>
+    <label class="chk">links: <select id="selLinks">
+      <option value="sel" selected>selected only</option><option value="all">all (N²)</option><option value="off">off</option>
+    </select></label>
+    <label class="chk"><input type="checkbox" id="chkPhaseColors"> color by phase θ (HSV red→green→blue→red · reveals Kuramoto coupling)</label>
+    <label class="chk"><input type="checkbox" id="chkInvert"> invert force</label>
+    <p class="csvnote">The CSV downloads the state of the last integrated step: dist_ij, mask_ij, sin_ij (long format) + theta/omega/pos per particle, to verify against NumPy.</p>
+    </div>
+
+    <div class="card">
+      <h2>Particle inspector #<span id="inspId">–</span></h2>
+      <div class="chips">
+        <div class="chip"><span class="k">θ</span><span class="v" id="cTheta">–</span></div>
+        <div class="chip"><span class="k">ω intrinsic</span><span class="v" id="cOmega">–</span></div>
+        <div class="chip"><span class="k">φ heading</span><span class="v" id="cHead">–</span></div>
+        <div class="chip"><span class="k">N<sub>i</sub> neighbors</span><span class="v" id="cNn">–</span></div>
+        <div class="chip"><span class="k">Σ sin(Δθ)</span><span class="v" id="cSum">–</span></div>
+        <div class="chip"><span class="k">dθ/dt</span><span class="v" id="cDth">–</span></div>
+        <div class="chip"><span class="k">dφ/dt (turn)</span><span class="v" id="cDphi">–</span></div>
+        <div class="chip"><span class="k">pos</span><span class="v" id="cPos">–</span></div>
+      </div>
+      <div id="inspWrap"><table>
+        <thead><tr><th>j</th><th>d_ij</th><th>Δθ rad</th><th>sin Δθ</th><th>K·sin/N</th><th>in 𝒩?</th></tr></thead>
+        <tbody id="inspBody"></tbody>
+      </table></div>
+    </div>
+  </div>
+</div>
+
+<footer style="text-align:center;color:#55607a;font-size:11px;padding:4px 0 16px;letter-spacing:2px">IA-ismo LAB</footer>
+
+<div id="tip"></div>
+
+<script>
+'use strict';
+const TAU = Math.PI*2;
+
+const params = {
+  N:100, L:10.0, Rint:2.0, Rcol:0.4, speed:1.2,
+  Kth:1.3, Kv:3.0, Frep:4.0, dt:0.04,
+  wMean:1.0, wSpread:0.25, stepsPerFrame:2, invertForce:false, clusMult:1.25
+};
+
+const presets = {
+  gas:{N:100, L:10.0, Rint:2.0, Rcol:0.4, speed:1.2, Kth:0.0, Kv:1.0, Frep:4.0,
+       wMean:1.0, wSpread:0.25, dt:0.04, invertForce:false},
+  quimero:{N:100, L:10.0, Rint:2.0, Rcol:0.4, speed:1.2, Kth:1.3, Kv:3.0, Frep:4.0,
+       wMean:1.0, wSpread:0.25, dt:0.04, invertForce:false},
+  cristal:{N:100, L:10.0, Rint:2.0, Rcol:0.4, speed:2.5, Kth:8.0, Kv:8.0, Frep:8.0,
+       wMean:1.0, wSpread:0.25, dt:0.04, invertForce:true}
+};
+
+let seed = 42;
+let pos, vel, headings, theta, omega;
+let matDist, matMask, matSin, matDx, matDy;
+let lastDth, lastDphi, lastCount;
+let tick = 0, lastR = 0, lastPsi = 0;
+let selected = 3;
+let playing = true, stepOnce = false;
+const orderHist = [];
+const ORDER_MAX = 360;
+
+const TRACK = {
+  membership: null,
+  clusters: new Map(),
+  nextId: 1,
+  cHist: [], nHist: [],
+  histMax: 360
+};
+
+function trackerReset(){
+  TRACK.clusters = new Map();
+  TRACK.nextId = 1;
+  TRACK.cHist.length = 0; TRACK.nHist.length = 0;
+  TRACK.membership = null;
+  document.getElementById('feed').innerHTML = '';
+}
+
+function mulberry32(a){
+  return function(){
+    a|=0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a>>>15, 1|a);
+    t = t + Math.imul(t ^ t>>>7, 61|t) ^ t;
+    return ((t ^ t>>>14) >>> 0) / 4294967296;
+  };
+}
+
+function allocHost(N){
+  pos = new Float32Array(2*N); vel = new Float32Array(2*N);
+  headings = new Float32Array(N); theta = new Float32Array(N); omega = new Float32Array(N);
+  matDist = new Float32Array(N*N); matMask = new Float32Array(N*N);
+  matSin  = new Float32Array(N*N); matDx = new Float32Array(N*N); matDy = new Float32Array(N*N);
+  lastDth = new Float32Array(N); lastDphi = new Float32Array(N); lastCount = new Float32Array(N);
+  selected = Math.min(selected, N-1);
+  allocMatrixCanvas();
+}
+
+function reinit(newSeed){
+  if(newSeed !== undefined) seed = newSeed;
+  const rnd = mulberry32(seed);
+  const gauss = () => {
+    let u = 0, v = 0;
+    while(u===0) u = rnd();
+    while(v===0) v = rnd();
+    return Math.sqrt(-2*Math.log(u)) * Math.cos(TAU*v);
+  };
+  const N = params.N, L = params.L;
+  allocHost(N);
+  for(let i=0;i<N;i++){
+    pos[2*i]   = (rnd()*2-1)*L/3;
+    pos[2*i+1] = (rnd()*2-1)*L/3;
+    const h = (rnd()*2-1)*Math.PI;
+    headings[i] = h;
+    vel[2*i]   = params.speed*Math.cos(h);
+    vel[2*i+1] = params.speed*Math.sin(h);
+    omega[i] = params.wMean + params.wSpread*gauss();
+    theta[i] = rnd()*TAU;
+  }
+  orderHist.length = 0;
+  tick = 0; lastR = 0; lastPsi = 0;
+  trackerReset();
+}
+
+let repBufX = null, repBufY = null;
+
+function step(){
+  const N = params.N, L = params.L, Rint = params.Rint, Rcol = params.Rcol, dt = params.dt;
+  const sgn = params.invertForce ? -1 : 1;
+  const dth = lastDth, dphi = lastDphi, nc = lastCount;
+  if(!repBufX || repBufX.length !== N){
+    repBufX = new Float32Array(N); repBufY = new Float32Array(N);
+  }
+  for(let i=0;i<N;i++){
+    const xi = pos[2*i], yi = pos[2*i+1], ti = theta[i];
+    const row = i*N;
+    let sumSin = 0, cnt = 0, rx = 0, ry = 0;
+    for(let j=0;j<N;j++){
+      const k = row + j;
+      if(j === i){
+        matDist[k]=0; matMask[k]=0; matSin[k]=0; matDx[k]=0; matDy[k]=0;
+        continue;
+      }
+      let dx = xi - pos[2*j], dy = yi - pos[2*j+1];
+      dx -= L*Math.round(dx/L); dy -= L*Math.round(dy/L);
+      const d = Math.sqrt(dx*dx + dy*dy);
+      const sd = Math.sin(theta[j] - ti);
+      matDx[k]=dx; matDy[k]=dy; matDist[k]=d; matSin[k]=sd;
+      let m = 0;
+      if(d < Rint){ m = 1; cnt++; sumSin += sd; }
+      matMask[k]=m;
+      if(d < Rcol){
+        const f = (Rcol - d)/(d + 1e-5) * params.Frep * sgn;
+        rx += dx*f; ry += dy*f;
+      }
+    }
+    repBufX[i]=rx; repBufY[i]=ry;
+    nc[i] = Math.max(cnt,1);
+    dth[i]  = omega[i] + (params.Kth/nc[i])*sumSin;
+    dphi[i] = (params.Kv/nc[i])*sumSin;
+  }
+  for(let i=0;i<N;i++){
+    theta[i] = (theta[i] + dth[i]*dt) % TAU;
+    if(theta[i] < 0) theta[i] += TAU;
+    headings[i] += dphi[i]*dt;
+  }
+  for(let i=0;i<N;i++){
+    const vx = params.speed*Math.cos(headings[i]) + repBufX[i];
+    const vy = params.speed*Math.sin(headings[i]) + repBufY[i];
+    const n = Math.hypot(vx,vy);
+    const s = n < 1e-4 ? 0 : params.speed/n;
+    vel[2*i] = vx*s; vel[2*i+1] = vy*s;
+    pos[2*i]   = ((pos[2*i]   + vel[2*i]*dt   + L/2) % L + L) % L - L/2;
+    pos[2*i+1] = ((pos[2*i+1] + vel[2*i+1]*dt + L/2) % L + L) % L - L/2;
+  }
+  tick++;
+  let cs = 0, sn = 0;
+  for(let i=0;i<N;i++){ cs += Math.cos(theta[i]); sn += Math.sin(theta[i]); }
+  lastR = Math.hypot(cs,sn)/N;
+  lastPsi = Math.atan2(sn,cs);
+  orderHist.push(lastR);
+  if(orderHist.length > ORDER_MAX) orderHist.shift();
+}
+
+function torusDistW(x1,y1,x2,y2){
+  const L = params.L;
+  let dx = x1-x2, dy = y1-y2;
+  dx -= L*Math.round(dx/L); dy -= L*Math.round(dy/L);
+  return Math.hypot(dx,dy);
+}
+
+function clusterHue(id){ return (id*47) % 360; }
+
+function computeComponents(){
+  const N = params.N, L = params.L;
+  const link = params.clusMult * params.Rcol;
+  const parent = new Int32Array(N);
+  for(let i=0;i<N;i++) parent[i] = i;
+  function find(a){ while(parent[a]!==a){ parent[a]=parent[parent[a]]; a=parent[a]; } return a; }
+  for(let i=0;i<N;i++){
+    const row = i*N;
+    for(let j=i+1;j<N;j++){
+      if(matDist[row+j] < link){
+        const a = find(i), b = find(j);
+        if(a!==b) parent[b] = a;
+      }
+    }
+  }
+  const groups = new Map();
+  for(let i=0;i<N;i++){
+    const r = find(i);
+    if(!groups.has(r)) groups.set(r, []);
+    groups.get(r).push(i);
+  }
+  return [...groups.values()];
+}
+
+function centroidOf(members){
+  const L = params.L;
+  const rx = pos[2*members[0]], ry = pos[2*members[0]+1];
+  let cx = 0, cy = 0;
+  for(const m of members){
+    let dx = pos[2*m]-rx, dy = pos[2*m+1]-ry;
+    dx -= L*Math.round(dx/L); dy -= L*Math.round(dy/L);
+    cx += dx; cy += dy;
+  }
+  return [rx+cx/members.length, ry+cy/members.length];
+}
+
+function wrapAngle(a){
+  return ((a % TAU) + TAU + Math.PI) % TAU - Math.PI;
+}
+
+function logEvent(cls, txt){
+  const li = document.createElement('li');
+  li.className = cls;
+  li.textContent = txt;
+  const feed = document.getElementById('feed');
+  feed.prepend(li);
+  while(feed.children.length > 30) feed.removeChild(feed.lastChild);
+}
+
+function trackerUpdate(){
+  const N = params.N, L = params.L;
+  const comps = computeComponents();
+  const cur = [];
+  for(const members of comps){
+    cur.push({members, size: members.length, cent: centroidOf(members)});
+  }
+  const newMembership = new Int32Array(N).fill(-1);
+  const prev = [...TRACK.clusters.values()];
+  const pairs = [];
+  for(const p of prev){
+    for(let k=0;k<cur.length;k++){
+      pairs.push({p, k, d: torusDistW(p.cent[0], p.cent[1], cur[k].cent[0], cur[k].cent[1])});
+    }
+  }
+  pairs.sort((a,b) => a.d-b.d);
+  const usedP = new Set(), usedK = new Set(), matchOf = new Map();
+  for(const pr of pairs){
+    if(pr.d > 2.5) break;
+    if(usedP.has(pr.p.id) || usedK.has(pr.k)) continue;
+    usedP.add(pr.p.id); usedK.add(pr.k);
+    matchOf.set(pr.k, pr.p);
+  }
+  const bornNow = new Set();
+  for(let k=0;k<cur.length;k++){
+    const q = cur[k];
+    const old = matchOf.get(k);
+    let cl;
+    if(old && q.size >= 2){
+      cl = old;
+      const d = torusDistW(cl.cent[0], cl.cent[1], q.cent[0], q.cent[1]);
+      cl.drift = 0.85*cl.drift + 0.15*d;
+      cl.cent = q.cent; cl.size = q.size; cl.lastSeen = tick;
+    } else {
+      if(old){
+        TRACK.clusters.delete(old.id);
+        logEvent('muere', `t=${tick} · cluster #${old.id} dissolves (size ${q.size})`);
+        continue;
+      }
+      if(q.size < 2) continue;
+      const id = TRACK.nextId++;
+      cl = {id, cent:q.cent, size:q.size, born:tick, lastSeen:tick, absorbed:0, escaped:0, drift:0, members:q.members, fresh:true};
+      TRACK.clusters.set(id, cl);
+      bornNow.add(id);
+      logEvent('nace', `t=${tick} · cluster #${id} born (N=${q.size})`);
+    }
+    cl.members = q.members;
+    for(const m of q.members) newMembership[m] = cl.id;
+  }
+  let czr = 0, czi = 0;
+  for(const cl of TRACK.clusters.values()){
+    czr = 0; czi = 0;
+    if(!cl.members) continue;
+    for(const m of cl.members){
+      czr += Math.cos(theta[m]); czi += Math.sin(theta[m]);
+    }
+    cl.Rc = cl.size ? Math.hypot(czr,czi)/cl.size : 0;
+    cl.psiC = Math.atan2(czi,czr);
+  }
+  const prevMembership = TRACK.membership;
+  for(const p of prev){
+    const cl = TRACK.clusters.get(p.id);
+    if(!cl){ continue; }
+    if(!usedP.has(p.id)){
+      TRACK.clusters.delete(p.id);
+      logEvent('fusiona', `t=${tick} · cluster #${p.id} merges into #${newMembership[p.members[0]] ?? '?'} (N=${p.size})`);
+    }
+  }
+  if(prevMembership){
+    let cN = 0, cSum = 0, eN = 0, eSum = 0;
+    const capVals = [], escVals = [];
+    for(let m=0;m<N;m++){
+      const was = prevMembership[m], now = newMembership[m];
+      if(was === now) continue;
+      if(was === -1 && now !== -1){
+        const cl = TRACK.clusters.get(now);
+        if(!cl || bornNow.has(now) || cl.size < 2) continue;
+        const dth = Math.abs(wrapAngle(theta[m] - cl.psiC));
+        cl.absorbed++; cN++; cSum += dth; capVals.push(dth);
+        logEvent('cap', `t=${tick} · 🟢 capture: ${m} → #${now} (Δθ=${dth.toFixed(2)}, tq=${lastDphi[m].toFixed(2)}, N=${cl.size-1}→${cl.size})`);
+      } else if(was !== -1 && now === -1){
+        const cl = TRACK.clusters.get(was);
+        if(!cl) continue;
+        const dth = Math.abs(wrapAngle(theta[m] - cl.psiC));
+        cl.escaped++; eN++; eSum += dth; escVals.push(dth);
+        logEvent('esc', `t=${tick} · 🔴 escape: ${m} leaves #${was} (Δθ=${dth.toFixed(2)}, tq=${lastDphi[m].toFixed(2)})`);
+      }
+    }
+    if(cN){
+      TRACK.captDth.push(...capVals);
+      if(TRACK.captDth.length > 300) TRACK.captDth = TRACK.captDth.slice(-300);
+      TRACK.captMean = TRACK.captDth.reduce((a,b)=>a+b,0)/TRACK.captDth.length;
+      TRACK.captN = TRACK.captDth.length;
+    }
+    if(eN){
+      TRACK.escDth.push(...escVals);
+      if(TRACK.escDth.length > 300) TRACK.escDth = TRACK.escDth.slice(-300);
+      TRACK.escMean = TRACK.escDth.reduce((a,b)=>a+b,0)/TRACK.escDth.length;
+      TRACK.escN = TRACK.escDth.length;
+    }
+  }
+  TRACK.membership = newMembership;
+  let maxSize = 0;
+  for(const q of cur) if(q.size > maxSize) maxSize = q.size;
+  TRACK.cHist.push(maxSize/N);
+  TRACK.nHist.push(cur.length);
+  if(TRACK.cHist.length > TRACK.histMax){ TRACK.cHist.shift(); TRACK.nHist.shift(); }
+}
+
+TRACK.captDth = [];
+TRACK.escDth = [];
+TRACK.captMean = null;
+TRACK.escMean = null;
+TRACK.captN = 0;
+TRACK.escN = 0;
+
+function hsvHue(t){
+  const h = ((t % TAU)/TAU)*360;
+  return `hsl(${h.toFixed(1)},82%,58%)`;
+}
+
+function setupCanvas(c, w, h){
+  const dpr = window.devicePixelRatio || 1;
+  c.width = w*dpr; c.height = h*dpr;
+  c.style.width = w+'px'; c.style.height = h+'px';
+  const ctx = c.getContext('2d');
+  ctx.scale(dpr,dpr);
+  return ctx;
+}
+
+const SPACE = 630;
+const ctxSpace = setupCanvas(document.getElementById('space'), SPACE, SPACE);
+const OW = 396, OH = 118;
+const ctxOrder = setupCanvas(document.getElementById('orderC'), OW, OH);
+const PW = 118, PH = 118;
+const ctxPhasor = setupCanvas(document.getElementById('phasorC'), PW, PH);
+const CW2 = 320, CH2 = 74;
+const ctxC = setupCanvas(document.getElementById('cPlot'), CW2, CH2);
+const ctxN = setupCanvas(document.getElementById('nPlot'), CW2, 64);
+const HW = 520, HH = 170;
+const ctxH = setupCanvas(document.getElementById('histPlot2'), HW, HH);
+const KW = 660, KH = 110;
+const ctxK = setupCanvas(document.getElementById('kSpark'), KW, KH);
+
+const CONTACT = {tq: [], dth: [], maxTq: 1.0, coroId: null};
+
+const MW = 168;
+const cDist = document.getElementById('mDist'), cMask = document.getElementById('mMask'), cSin = document.getElementById('mSin');
+setupCanvas(cDist, MW, MW); setupCanvas(cMask, MW, MW); setupCanvas(cSin, MW, MW);
+let offDist, offMask, offSin, imgDist, imgMask, imgSin;
+function allocMatrixCanvas(){
+  const N = params.N;
+  offDist = document.createElement('canvas'); offDist.width = N; offDist.height = N;
+  offMask = document.createElement('canvas'); offMask.width = N; offMask.height = N;
+  offSin  = document.createElement('canvas'); offSin.width  = N; offSin.height  = N;
+  imgDist = offDist.getContext('2d').createImageData(N,N);
+  imgMask = offMask.getContext('2d').createImageData(N,N);
+  imgSin  = offSin.getContext('2d').createImageData(N,N);
+}
+
+let hover = null;
+
+function drawSpace(){
+  const c = ctxSpace, L = params.L, s = SPACE/L;
+  if(chkTrails.checked){
+    c.fillStyle = 'rgba(11,14,22,0.16)';
+    c.fillRect(0,0,SPACE,SPACE);
+  } else {
+    c.fillStyle = '#0b0e16';
+    c.fillRect(0,0,SPACE,SPACE);
+  }
+  c.strokeStyle = '#161b2a';
+  c.lineWidth = 1;
+  for(let g=1; g<4; g++){
+    c.beginPath(); c.moveTo(g*SPACE/4,0); c.lineTo(g*SPACE/4,SPACE); c.stroke();
+    c.beginPath(); c.moveTo(0,g*SPACE/4); c.lineTo(SPACE,g*SPACE/4); c.stroke();
+  }
+
+  const linkMode = selLinks.value;
+  const N = params.N;
+  if(linkMode !== 'off'){
+    c.lineWidth = 1;
+    if(linkMode === 'all'){
+      for(let i=0;i<N;i++){
+        const row = i*N;
+        for(let j=i+1;j<N;j++){
+          if(matMask[row+j]){
+            const v = matSin[row+j];
+            c.strokeStyle = v >= 0
+              ? `rgba(255,90,71,${(0.12+0.5*Math.abs(v)).toFixed(3)})`
+              : `rgba(61,120,255,${(0.12+0.5*Math.abs(v)).toFixed(3)})`;
+            c.beginPath();
+            c.moveTo((pos[2*i]+L/2)*s,(pos[2*i+1]+L/2)*s);
+            c.lineTo((pos[2*j]+L/2)*s,(pos[2*j+1]+L/2)*s);
+            c.stroke();
+          }
+        }
+      }
+    } else if(selected >= 0){
+      const row = selected*N;
+      for(let j=0;j<N;j++){
+        if(matMask[row+j]){
+          const v = matSin[row+j];
+          c.strokeStyle = v >= 0
+            ? `rgba(255,90,71,${(0.25+0.55*Math.abs(v)).toFixed(3)})`
+            : `rgba(61,120,255,${(0.25+0.55*Math.abs(v)).toFixed(3)})`;
+          c.beginPath();
+          c.moveTo((pos[2*selected]+L/2)*s,(pos[2*selected+1]+L/2)*s);
+          c.lineTo((pos[2*j]+L/2)*s,(pos[2*j+1]+L/2)*s);
+          c.stroke();
+        }
+      }
+    }
+  }
+
+  for(let i=0;i<N;i++){
+    const x = (pos[2*i]+L/2)*s, y = (pos[2*i+1]+L/2)*s;
+    if(chkArrows.checked){
+      c.strokeStyle = 'rgba(220,227,242,0.55)';
+      c.lineWidth = 1.2;
+      c.beginPath();
+      c.moveTo(x,y);
+      c.lineTo(x + vel[2*i]*5, y + vel[2*i+1]*5);
+      c.stroke();
+    }
+    if(chkPhaseColors.checked){
+      c.fillStyle = hsvHue(theta[i]);
+    } else {
+      const cid = TRACK.membership ? TRACK.membership[i] : -1;
+      c.fillStyle = cid >= 0 ? `hsl(${clusterHue(cid)},72%,55%)` : '#3c4356';
+    }
+    c.beginPath();
+    c.arc(x,y,3.6,0,TAU);
+    c.fill();
+    if(i === selected){
+      c.strokeStyle = '#fff';
+      c.lineWidth = 1.6;
+      c.beginPath(); c.arc(x,y,6,0,TAU); c.stroke();
+      c.strokeStyle = 'rgba(255,255,255,0.25)';
+      c.setLineDash([4,4]);
+      c.beginPath(); c.arc(x,y,params.Rint*s,0,TAU); c.stroke();
+      c.strokeStyle = 'rgba(255,255,255,0.5)';
+      c.beginPath(); c.arc(x,y,params.Rcol*s,0,TAU); c.stroke();
+      c.setLineDash([]);
+      if(!chkPhaseColors.checked && TRACK.membership && TRACK.membership[i] >= 0){
+        const cl = TRACK.clusters.get(TRACK.membership[i]);
+        if(cl && cl.members){
+          let rad = 0;
+          for(const m of cl.members){
+            const d = torusDistW(pos[2*m], pos[2*m+1], cl.cent[0], cl.cent[1]);
+            if(d > rad) rad = d;
+          }
+          const gx = (cl.cent[0]+L/2)*s, gy = (cl.cent[1]+L/2)*s;
+          c.strokeStyle = `hsla(${clusterHue(cl.id)},72%,60%,0.55)`;
+          c.setLineDash([6,5]);
+          c.beginPath(); c.arc(gx,gy,(rad+0.15)*s,0,TAU); c.stroke();
+          c.setLineDash([]);
+        }
+      }
+    }
+  }
+}
+
+function drawOrder(){
+  const c = ctxOrder;
+  c.fillStyle = '#0d1120';
+  c.fillRect(0,0,OW,OH);
+  const bands = [[0,0.2,'rgba(148,163,184,0.07)'],[0.2,0.7,'rgba(240,171,252,0.07)'],[0.7,1.05,'rgba(52,211,153,0.09)']];
+  for(const [a,b,col] of bands){
+    const y1 = OH - b/1.05*OH, y2 = OH - a/1.05*OH;
+    c.fillStyle = col;
+    c.fillRect(0,y1,OW,y2-y1);
+  }
+  c.strokeStyle = '#232a3d';
+  c.lineWidth = 1;
+  for(const gv of [0.25,0.5,0.75,1.0]){
+    const y = OH - gv/1.05*OH;
+    c.beginPath(); c.moveTo(0,y); c.lineTo(OW,y); c.stroke();
+  }
+  if(orderHist.length > 1){
+    c.strokeStyle = '#ff3d6e';
+    c.lineWidth = 1.8;
+    c.beginPath();
+    for(let k=0;k<orderHist.length;k++){
+      const x = k/(ORDER_MAX-1)*OW;
+      const y = OH - Math.min(orderHist[k],1.05)/1.05*OH;
+      k===0 ? c.moveTo(x,y) : c.lineTo(x,y);
+    }
+    c.stroke();
+    c.lineTo((orderHist.length-1)/(ORDER_MAX-1)*OW, OH);
+    c.lineTo(0,OH);
+    c.closePath();
+    c.fillStyle = 'rgba(255,61,110,0.10)';
+    c.fill();
+  }
+  c.fillStyle = '#8b95ad';
+  c.font = '10px ui-monospace,monospace';
+  c.fillText('1.0', 4, OH-1.0/1.05*OH-3);
+  c.fillText('R', 4, 12);
+}
+
+function drawPhasor(){
+  const c = ctxPhasor, cx = PW/2, cy = PH/2, r = PW/2-10;
+  c.fillStyle = '#0d1120';
+  c.fillRect(0,0,PW,PH);
+  c.strokeStyle = '#232a3d';
+  c.lineWidth = 1;
+  c.beginPath(); c.arc(cx,cy,r,0,TAU); c.stroke();
+  const N = params.N;
+  for(let i=0;i<N;i++){
+    const x = cx + Math.cos(theta[i])*r, y = cy - Math.sin(theta[i])*r;
+    c.fillStyle = hsvHue(theta[i]);
+    c.beginPath(); c.arc(x,y,2,0,TAU); c.fill();
+  }
+  c.strokeStyle = '#7dd3fc';
+  c.lineWidth = 2.4;
+  c.beginPath();
+  c.moveTo(cx,cy);
+  c.lineTo(cx + Math.cos(lastPsi)*r*lastR, cy - Math.sin(lastPsi)*r*lastR);
+  c.stroke();
+  c.fillStyle = '#7dd3fc';
+  c.font = '10px ui-monospace,monospace';
+  c.fillText('e^{iθ}', 4, 12);
+}
+
+function drawLinePlot(ctx, W, H, data, maxY, color, fill, label){
+  ctx.fillStyle = '#0d1120';
+  ctx.fillRect(0,0,W,H);
+  ctx.strokeStyle = '#232a3d';
+  ctx.lineWidth = 1;
+  for(const gv of [0.25,0.5,0.75,1.0]){
+    const y = H - gv*H;
+    ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke();
+  }
+  if(data.length > 1){
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    for(let k=0;k<data.length;k++){
+      const x = k/(TRACK.histMax-1)*W;
+      const y = H - Math.min(data[k], maxY)/maxY*H;
+      k===0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y);
+    }
+    ctx.stroke();
+    ctx.lineTo((data.length-1)/(TRACK.histMax-1)*W, H);
+    ctx.lineTo(0, H);
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+  }
+  ctx.fillStyle = '#8b95ad';
+  ctx.font = '10px ui-monospace,monospace';
+  ctx.fillText(label, 4, 11);
+}
+
+function drawHistPlot(){
+  const ctx = ctxH, W = HW, H = HH;
+  ctx.fillStyle = '#0d1120';
+  ctx.fillRect(0,0,W,H);
+  const sizes = [...TRACK.clusters.values()].map(c=>c.size).sort((a,b)=>b-a);
+  const shown = sizes.slice(0, 26);
+  const maxS = Math.max(4, ...sizes);
+  const bw = W/Math.max(10, shown.length);
+  for(let k=0;k<shown.length;k++){
+    const h = shown[k]/maxS*(H-30);
+    const bx = k*bw+1, bwid = bw-2;
+    ctx.fillStyle = `hsl(${clusterHue(k+1)},60%,55%)`;
+    ctx.fillRect(bx, H-h-6, bwid, h);
+    if(bwid > 14 && h > 16){
+      ctx.fillStyle = '#000';
+      ctx.font = 'bold 11px ui-monospace,monospace';
+      ctx.fillText(String(shown[k]), bx+3, H-h+10);
+    } else if(bwid > 8){
+      ctx.fillStyle = '#dce3f2';
+      ctx.font = '10px ui-monospace,monospace';
+      ctx.fillText(String(shown[k]), bx+2, H-h-9);
+    }
+  }
+  ctx.fillStyle = '#8b95ad';
+  ctx.font = '10px ui-monospace,monospace';
+  ctx.fillText('coacervate sizes (sorted)', 4, 11);
+  document.getElementById('histNow').textContent =
+    TRACK.clusters.size ? `${TRACK.clusters.size} clusters · max ${maxS}` : '–';
+}
+
+function updateContactPanel(){
+  const N = params.N, L = params.L;
+  const m = Math.max(0, Math.min(selected, N-1));
+  document.getElementById('selId2').textContent = m;
+  let bd = 1e9, bc = null;
+  for(const cl of TRACK.clusters.values()){
+    if(!cl.members) continue;
+    for(const mm of cl.members){
+      if(mm === m) continue;
+      const d = torusDistW(pos[2*m], pos[2*m+1], pos[2*mm], pos[2*mm+1]);
+      if(d < bd){ bd = d; bc = cl; }
+    }
+  }
+  const row = m*N;
+  let sum = 0, cnt = 0;
+  for(let j=0;j<N;j++){
+    if(j !== m && matMask[row+j] === 1){ sum += matSin[row+j]; cnt++; }
+  }
+  const torque = lastDphi[m];
+  const coroId = (bc && bd < params.Rint) ? bc.id : null;
+  const dthC = coroId !== null && bc.psiC !== undefined ? Math.abs(wrapAngle(theta[m] - bc.psiC)) : null;
+  document.getElementById('kCoro').textContent = coroId !== null ? `#${coroId}` : '–';
+  document.getElementById('kDth').textContent = dthC !== null ? dthC.toFixed(3)+' rad' : 'no chorus in range';
+  document.getElementById('kNn').textContent = cnt;
+  document.getElementById('kSum').textContent = sum.toFixed(3);
+  const tqEl = document.getElementById('kTq');
+  tqEl.textContent = torque.toFixed(3)+' rad/tick';
+  tqEl.style.color = Math.abs(torque) > 0.5 ? 'var(--pos)' : 'var(--accent)';
+  document.getElementById('kDthdt').textContent = lastDth[m].toFixed(3)+' rad/tick';
+  CONTACT.tq.push(torque);
+  CONTACT.dth.push(dthC);
+  if(CONTACT.tq.length > 240){ CONTACT.tq.shift(); CONTACT.dth.shift(); }
+  CONTACT.maxTq = Math.max(0.5, CONTACT.maxTq*0.995, Math.abs(torque));
+  drawContactSpark();
+}
+
+function drawContactSpark(){
+  const c = ctxK, W = KW, H = KH;
+  c.fillStyle = '#0d1120';
+  c.fillRect(0,0,W,H);
+  c.strokeStyle = '#232a3d';
+  c.lineWidth = 1;
+  c.beginPath(); c.moveTo(0,H/2); c.lineTo(W,H/2); c.stroke();
+  const n = CONTACT.tq.length;
+  if(n > 1){
+    c.strokeStyle = '#7dd3fc';
+    c.lineWidth = 1.6;
+    c.beginPath();
+    for(let k=0;k<n;k++){
+      const x = k/(240-1)*W;
+      const y = H/2 - Math.max(-1, Math.min(1, CONTACT.tq[k]/CONTACT.maxTq))*(H/2-6);
+      k===0 ? c.moveTo(x,y) : c.lineTo(x,y);
+    }
+    c.stroke();
+    c.strokeStyle = '#fbbf24';
+    c.lineWidth = 1.4;
+    c.setLineDash([3,3]);
+    c.beginPath();
+    let started = false;
+    for(let k=0;k<n;k++){
+      const d = CONTACT.dth[k];
+      if(d === null || d === undefined){ started = false; continue; }
+      const x = k/(240-1)*W;
+      const y = H - d/Math.PI*(H-8) - 4;
+      started ? c.lineTo(x,y) : (c.moveTo(x,y), started = true);
+    }
+    c.stroke();
+    c.setLineDash([]);
+  }
+  c.fillStyle = '#8b95ad';
+  c.font = '9px ui-monospace,monospace';
+  c.fillText(`±${CONTACT.maxTq.toFixed(1)} rad/tick`, 4, 10);
+  c.fillText('0', 2, H/2-3);
+  c.fillText('Δθ=π', 2, 11);
+}
+
+let panelFrame = 0;
+function updateClusterPanel(){
+  document.getElementById('cNow').textContent = 'C = '+(TRACK.cHist.length ? TRACK.cHist[TRACK.cHist.length-1].toFixed(2) : '–');
+  document.getElementById('nNow').textContent = 'n = '+(TRACK.nHist.length ? TRACK.nHist[TRACK.nHist.length-1] : '–');
+  if(++panelFrame % 6 !== 0) return;
+  const rows = [...TRACK.clusters.values()].sort((a,b)=>b.size-a.size).slice(0,5);
+  let html = '';
+  for(const cl of rows){
+    html += `<tr><td><span class="swatch" style="background:hsl(${clusterHue(cl.id)},72%,55%)"></span>#${cl.id}</td>`+
+      `<td>${cl.size}</td><td>${tick-cl.born}</td><td>${cl.absorbed}</td><td>${cl.escaped}</td>`+
+      `<td>${(cl.Rc||0).toFixed(2)}</td><td>${(cl.drift*25).toFixed(2)}</td></tr>`;
+  }
+  document.getElementById('clusBody').innerHTML = html || '<tr><td colspan="7" style="color:#55607a">no coacervates (gas)</td></tr>';
+  document.getElementById('dthTxt').textContent =
+    `captures: n=${TRACK.captN}, Δθ̄=${TRACK.captMean!==null ? TRACK.captMean.toFixed(2) : '–'} · `+
+    `escapes: n=${TRACK.escN}, Δθ̄=${TRACK.escMean!==null ? TRACK.escMean.toFixed(2) : '–'}`;
+}
+
+function fillMatrix(img, fn){
+  const N = params.N, d = img.data;
+  for(let i=0;i<N;i++){
+    for(let j=0;j<N;j++){
+      const p = (i*N+j)*4;
+      const [r,g,b] = fn(i,j);
+      d[p]=r; d[p+1]=g; d[p+2]=b; d[p+3]=255;
+    }
+  }
+}
+
+const cmDist = (v) => {
+  const t = Math.min(v/(params.L/2),1);
+  const a = Math.pow(t,0.6);
+  return [Math.round(20+30*a), Math.round(16+140*a), Math.round(30+150*a)];
+};
+const cmMask = (m) => m ? [125,211,252] : [18,20,32];
+const cmSin = (v) => {
+  if(v >= 0) return [Math.round(22+233*v), Math.round(20+65*v), Math.round(32+25*v)];
+  const a = -v;
+  return [Math.round(22+25*a), Math.round(20+95*a), Math.round(32+223*a)];
+};
+
+function drawMatrices(){
+  const N = params.N;
+  fillMatrix(imgDist, (i,j) => cmDist(matDist[i*N+j]));
+  fillMatrix(imgMask, (i,j) => cmMask(matMask[i*N+j]));
+  fillMatrix(imgSin,  (i,j) => cmSin(matSin[i*N+j]));
+  offDist.getContext('2d').putImageData(imgDist,0,0);
+  offMask.getContext('2d').putImageData(imgMask,0,0);
+  offSin.getContext('2d').putImageData(imgSin,0,0);
+  for(const [cv,off] of [[cDist,offDist],[cMask,offMask],[cSin,offSin]]){
+    const c = cv.getContext('2d');
+    c.imageSmoothingEnabled = false;
+    c.clearRect(0,0,MW,MW);
+    c.drawImage(off,0,0,MW,MW);
+    const cell = MW/N;
+    if(hover){
+      c.strokeStyle = 'rgba(255,255,255,0.9)';
+      c.lineWidth = 1;
+      c.strokeRect(hover.j*cell-0.5, hover.i*cell-0.5, cell+1, cell+1);
+    }
+    if(selected >= 0){
+      c.strokeStyle = 'rgba(255,255,255,0.65)';
+      c.lineWidth = 1;
+      c.beginPath(); c.moveTo(0,(selected+0.5)*cell); c.lineTo(MW,(selected+0.5)*cell); c.stroke();
+      c.beginPath(); c.moveTo((selected+0.5)*cell,0); c.lineTo((selected+0.5)*cell,MW); c.stroke();
+    }
+  }
+}
+
+function regOf(r){
+  if(r < 0.2) return ['disperso','Gas · syntactic silence'];
+  if(r < 0.3) return ['transicion','Transition'];
+  if(r <= 0.72) return ['quimero','Chimeric · normal modes'];
+  if(r < 0.85) return ['transicion','Transición'];
+  return ['cristal','Crystallized · locking'];
+}
+
+const elR = document.getElementById('rVal'), elPsi = document.getElementById('psiVal'),
+      elTick = document.getElementById('tickVal'), elBadge = document.getElementById('regBadge');
+
+function updateReadouts(){
+  elR.textContent = lastR.toFixed(3);
+  elPsi.textContent = (lastPsi*180/Math.PI).toFixed(0)+'°';
+  elTick.textContent = tick;
+  const [cls,txt] = regOf(lastR);
+  elBadge.className = 'badge '+cls;
+  elBadge.textContent = txt;
+}
+
+let inspFrame = 0;
+function updateInspector(){
+  const live = engine === 'js' ? playing : true;
+  if(!forceInsp && live && (++inspFrame % 6 !== 0)) return;
+  forceInsp = false;
+  const N = params.N;
+  const i = Math.max(0, Math.min(selected, N-1));
+  document.getElementById('inspId').textContent = i;
+  const row = i*N;
+  const rows = [];
+  for(let j=0;j<N;j++){
+    if(j===i) continue;
+    let dth = theta[j]-theta[i];
+    dth = ((dth % TAU)+TAU+Math.PI)%TAU - Math.PI;
+    rows.push({j, d:matDist[row+j], dth, s:matSin[row+j], inN:matMask[row+j]===1});
+  }
+  rows.sort((a,b) => a.d-b.d);
+  let sum = 0;
+  for(const rr of rows) if(rr.inN) sum += rr.s;
+  document.getElementById('cTheta').textContent = theta[i].toFixed(2);
+  document.getElementById('cOmega').textContent = omega[i].toFixed(3);
+  document.getElementById('cHead').textContent = ((headings[i]*180/Math.PI)%360).toFixed(0)+'°';
+  document.getElementById('cNn').textContent = lastCount[i];
+  document.getElementById('cSum').textContent = sum.toFixed(3);
+  document.getElementById('cDth').textContent = lastDth[i].toFixed(3);
+  document.getElementById('cDphi').textContent = lastDphi[i].toFixed(3);
+  document.getElementById('cPos').textContent =
+    '('+pos[2*i].toFixed(1)+', '+pos[2*i+1].toFixed(1)+')';
+  let html = '';
+  let shown = 0;
+  for(const rr of rows){
+    if(shown >= 30){ html += `<tr><td colspan="6" style="color:#55607a">… ${rows.length-30} more pairs (see CSV)</td></tr>`; break; }
+    const contrib = (params.Kth/lastCount[i])*rr.s;
+    const cls = rr.s >= 0 ? 'pos' : 'neg';
+    html += `<tr${rr.inN?'':' class="out"'}><td>${rr.j}</td><td>${rr.d.toFixed(3)}</td>`+
+      `<td>${rr.dth.toFixed(2)}</td><td class="${cls}">${rr.s.toFixed(3)}</td>`+
+      `<td class="${cls}">${rr.inN ? contrib.toFixed(3) : '·'}</td>`+
+      `<td>${rr.inN ? 'y' : 'n'}</td></tr>`;
+    shown++;
+  }
+  document.getElementById('inspBody').innerHTML = html;
+}
+
+function exportCsv(){
+  const N = params.N;
+  let out = 'i,j,dist,mask,sin_dtheta\n';
+  for(let i=0;i<N;i++){
+    for(let j=0;j<N;j++){
+      out += `${i},${j},${matDist[i*N+j].toFixed(6)},${matMask[i*N+j]},${matSin[i*N+j].toFixed(6)}\n`;
+    }
+  }
+  out += '\ni,theta,omega,x,y,heading,cluster_id\n';
+  for(let i=0;i<N;i++){
+    const cid = TRACK.membership ? TRACK.membership[i] : -1;
+    out += `${i},${theta[i].toFixed(6)},${omega[i].toFixed(6)},${pos[2*i].toFixed(6)},${pos[2*i+1].toFixed(6)},${headings[i].toFixed(6)},${cid}\n`;
+  }
+  out += '\ncluster_id,size,born_tick,absorbed,escaped,Rc,drift_px_per_s,centroid_x,centroid_y\n';
+  for(const cl of TRACK.clusters.values()){
+    out += `${cl.id},${cl.size},${cl.born},${cl.absorbed},${cl.escaped},${(cl.Rc||0).toFixed(4)},${(cl.drift*25).toFixed(4)},${cl.cent[0].toFixed(4)},${cl.cent[1].toFixed(4)}\n`;
+  }
+  const blob = new Blob([out], {type:'text/csv'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'nindis_matrices_tick'+tick+'.csv';
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+const sliderDefs = [
+  {k:'N',      label:'N · number of particles',        min:20,  max:300, step:10,   reset:true},
+  {k:'Kth',    label:'K_θ · Kuramoto coupling',   min:0,   max:8,   step:0.1},
+  {k:'Kv',     label:'K_v · dissonance steering',min:0, max:8,   step:0.1},
+  {k:'Rint',   label:'R_eco · echo radius',    min:0.5, max:4,   step:0.05},
+  {k:'Rcol',   label:'R_col · soft collision', min:0.05,max:1,   step:0.05},
+  {k:'speed',  label:'S · cruising speed',   min:0.3, max:2.5, step:0.05},
+  {k:'wMean',  label:'ω̄ · mean frequency',   min:0,   max:2,   step:0.05, reset:true},
+  {k:'wSpread',label:'σ_ω · spread (chaos)', min:0,   max:1,   step:0.01, reset:true},
+  {k:'Frep',   label:'F · spatial kernel magnitude (rep/att)', min:0, max:8, step:0.1},
+  {k:'clusMult', label:'cluster link threshold ×R_col', min:1.0, max:2.0, step:0.05},
+  {k:'dt',     label:'Δt · Euler-Cromer step',  min:0.01,max:0.1, step:0.005},
+  {k:'stepsPerFrame', label:'steps / frame',    min:1,   max:8,   step:1}
+];
+
+const controlsDiv = document.getElementById('controls');
+const sliderEls = {};
+for(const d of sliderDefs){
+  const wrap = document.createElement('div');
+  wrap.className = 'slider';
+  const lab = document.createElement('label');
+  const name = document.createElement('span');
+  name.textContent = d.label;
+  const out = document.createElement('output');
+  lab.appendChild(name); lab.appendChild(out);
+  const inp = document.createElement('input');
+  inp.type = 'range'; inp.min = d.min; inp.max = d.max; inp.step = d.step; inp.value = params[d.k];
+  inp.addEventListener('input', () => {
+    params[d.k] = parseFloat(inp.value);
+    out.textContent = formatVal(d.k, params[d.k]);
+    if(engine === 'gpu'){
+      if(d.reset) gpuReinit();
+      else sendJson({type:'params', params:{[d.k]: params[d.k]}});
+    } else if(d.reset){
+      reinit();
+    }
+  });
+  wrap.appendChild(lab); wrap.appendChild(inp);
+  controlsDiv.appendChild(wrap);
+  sliderEls[d.k] = {inp, out, def:d};
+}
+function formatVal(k, v){
+  if(k === 'stepsPerFrame' || k === 'N') return String(v);
+  return (typeof v === 'number' ? v.toFixed(2) : v);
+}
+function syncSliders(){
+  for(const k in sliderEls){
+    sliderEls[k].inp.value = params[k];
+    sliderEls[k].out.textContent = formatVal(k, params[k]);
+  }
+}
+
+document.querySelectorAll('.presets button').forEach(b => {
+  b.addEventListener('click', () => {
+    Object.assign(params, presets[b.dataset.p]);
+    syncSliders();
+    chkInvert.checked = params.invertForce;
+    if(engine === 'gpu') gpuReinit(); else reinit();
+  });
+});
+
+const chkTrails = document.getElementById('chkTrails');
+const chkArrows = document.getElementById('chkArrows');
+const chkInvert = document.getElementById('chkInvert');
+const selLinks = document.getElementById('selLinks');
+chkInvert.addEventListener('change', () => {
+  params.invertForce = chkInvert.checked;
+  if(engine === 'gpu') sendJson({type:'params', params:{invertForce: params.invertForce}});
+});
+
+let engine = 'js';
+let ws = null, wsTimer = null, gpuPlaying = true, gpuSeed = 42;
+let forceInsp = false;
+const devBadge = document.getElementById('devBadge');
+
+function setDev(t, cls){ devBadge.textContent = t; devBadge.className = 'badge ' + (cls || 'transicion'); }
+function wsUrl(){
+  return location.protocol.startsWith('http')
+    ? (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws'
+    : 'ws://localhost:8765/ws';
+}
+function sendJson(o){ if(ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
+
+function handleMeta(m){
+  if(m.N !== params.N){ params.N = m.N; allocHost(params.N); syncSliders(); }
+  tick = m.tick; lastR = m.R; lastPsi = m.psi;
+  theta.set(m.theta); omega.set(m.omega); headings.set(m.headings);
+  lastDth.set(m.dth); lastDphi.set(m.dphi); lastCount.set(m.nc);
+  setDev('GPU · ' + m.device, m.device === 'cpu' ? 'transicion' : 'cristal');
+  forceInsp = true;
+}
+function applyBinary(buf){
+  const f = new Float32Array(buf);
+  const N = params.N, M = N*N;
+  pos.set(f.subarray(0, 2*N));
+  vel.set(f.subarray(2*N, 4*N));
+  matDist.set(f.subarray(4*N, 4*N + M));
+  matMask.set(f.subarray(4*N + M, 4*N + 2*M));
+  matSin.set(f.subarray(4*N + 2*M, 4*N + 3*M));
+}
+function connectGpu(){
+  clearTimeout(wsTimer);
+  try{ if(ws) ws.close(); }catch(e){}
+  setDev('connecting…');
+  const sock = new WebSocket(wsUrl());
+  ws = sock;
+  sock.binaryType = 'arraybuffer';
+  sock.onopen = () => sendJson({type:'reinit', params:{...params}, seed: gpuSeed});
+  sock.onmessage = ev => {
+    if(typeof ev.data === 'string') handleMeta(JSON.parse(ev.data));
+    else applyBinary(ev.data);
+  };
+  sock.onclose = () => {
+    if(engine === 'gpu'){ setDev('GPU ✗ reconnecting…', 'disperso'); wsTimer = setTimeout(connectGpu, 2000); }
+  };
+  sock.onerror = () => {};
+}
+function gpuReinit(seedVal){
+  if(seedVal !== undefined) gpuSeed = seedVal;
+  sendJson({type:'reinit', params:{...params}, seed: gpuSeed});
+}
+
+const btnPlay = document.getElementById('btnPlay');
+btnPlay.addEventListener('click', () => {
+  if(engine === 'gpu'){
+    gpuPlaying = !gpuPlaying;
+    btnPlay.textContent = gpuPlaying ? '⏸ Pause' : '▶ Play';
+    sendJson({type:'set', playing: gpuPlaying});
+  } else {
+    playing = !playing;
+    btnPlay.textContent = playing ? '⏸ Pause' : '▶ Play';
+  }
+});
+document.getElementById('btnStep').addEventListener('click', () => {
+  if(engine === 'gpu') sendJson({type:'step', n:1});
+  else stepOnce = true;
+});
+document.getElementById('btnReset').addEventListener('click', () => {
+  if(engine === 'gpu') gpuReinit(); else reinit();
+});
+document.getElementById('btnNew').addEventListener('click', () => {
+  const s = Math.floor(Math.random()*1e9);
+  if(engine === 'gpu') gpuReinit(s); else reinit(s);
+});
+document.getElementById('btnCsv').addEventListener('click', exportCsv);
+
+const selEngine = document.getElementById('selEngine');
+selEngine.addEventListener('change', () => {
+  engine = selEngine.value;
+  if(engine === 'gpu'){
+    playing = true; gpuPlaying = true;
+    btnPlay.textContent = '⏸ Pause';
+    connectGpu();
+  } else {
+    clearTimeout(wsTimer);
+    try{ if(ws) ws.close(); }catch(e){}
+    ws = null;
+    setDev('JS local', 'disperso');
+  }
+});
+
+document.addEventListener('keydown', e => {
+  if(e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if(e.code === 'Space'){ e.preventDefault(); btnPlay.click(); }
+  if(e.key === 's' || e.key === 'S'){
+    if(engine === 'gpu') sendJson({type:'step', n:1}); else stepOnce = true;
+  }
+  if(e.key === 'r' || e.key === 'R'){
+    if(engine === 'gpu') gpuReinit(); else reinit();
+  }
+});
+
+function canvasPos(c, ev){
+  const r = c.getBoundingClientRect();
+  return {x:(ev.clientX-r.left)/r.width, y:(ev.clientY-r.top)/r.height};
+}
+
+const spaceC = document.getElementById('space');
+spaceC.addEventListener('pointerdown', ev => {
+  const p = canvasPos(spaceC, ev);
+  const wx = p.x*params.L - params.L/2, wy = p.y*params.L - params.L/2;
+  let best = -1, bd = 1e9;
+  for(let i=0;i<params.N;i++){
+    const dx = wx-pos[2*i], dy = wy-pos[2*i+1];
+    const d2 = dx*dx+dy*dy;
+    if(d2 < bd){ bd = d2; best = i; }
+  }
+  selected = best;
+});
+
+const tip = document.getElementById('tip');
+function matName(cv){
+  if(cv === cDist) return 'dist';
+  if(cv === cMask) return 'mask';
+  return 'sin(Δθ)';
+}
+function matValue(cv, i, j){
+  const k = i*params.N+j;
+  if(cv === cDist) return matDist[k];
+  if(cv === cMask) return matMask[k];
+  return matSin[k];
+}
+for(const cv of [cDist, cMask, cSin]){
+  cv.addEventListener('mousemove', ev => {
+    const p = canvasPos(cv, ev);
+    const N = params.N;
+    const j = Math.max(0, Math.min(N-1, Math.floor(p.x*N)));
+    const i = Math.max(0, Math.min(N-1, Math.floor(p.y*N)));
+    hover = {i,j,cv};
+    const v = matValue(cv,i,j);
+    tip.style.display = 'block';
+    tip.style.left = (ev.clientX+16)+'px';
+    tip.style.top = (ev.clientY+14)+'px';
+    tip.innerHTML = `fila i=<b>${i}</b> (θ=${theta[i].toFixed(2)})<br>col  j=<b>${j}</b> (θ=${theta[j].toFixed(2)})<br>${matName(cv)}[i,j] = <b>${v.toFixed(4)}</b>`;
+  });
+  cv.addEventListener('mouseleave', () => { hover = null; tip.style.display = 'none'; });
+  cv.addEventListener('click', ev => {
+    const p = canvasPos(cv, ev);
+    selected = Math.max(0, Math.min(params.N-1, Math.floor(p.y*params.N)));
+  });
+}
+
+reinit();
+syncSliders();
+
+function frame(){
+  if(engine === 'js'){
+    if(playing){
+      for(let s=0;s<params.stepsPerFrame;s++) step();
+    } else if(stepOnce){
+      step();
+    }
+    stepOnce = false;
+  }
+  trackerUpdate();
+  updateContactPanel();
+  drawSpace();
+  drawOrder();
+  drawPhasor();
+  drawMatrices();
+  drawLinePlot(ctxC, CW2, CH2, TRACK.cHist, 1.0, '#34d399', 'rgba(52,211,153,0.10)', 'C(t) largest coacervate / N');
+  drawLinePlot(ctxN, CW2, 64, TRACK.nHist, params.N, '#7dd3fc', 'rgba(125,211,252,0.10)', 'n(t) components');
+  drawHistPlot();
+  updateClusterPanel();
+  updateInspector();
+  updateReadouts();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
