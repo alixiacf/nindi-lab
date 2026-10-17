@@ -1,2 +1,6 @@
 __pycache__/
 *.pyc
+results/
+bateria/
+analyze_*.py
+videos/

@@ -31,6 +31,7 @@
   button:hover{border-color:var(--accent);color:var(--accent)}
   button.primary{background:#123a52;border-color:#1e5f82;color:#c8f0ff}
   button.primary:hover{background:#175a7d;color:#fff}
+  #btnExp.running{background:#4a1520;border-color:var(--pos);color:#ffd2cc}
   .btnrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
   #app{display:grid;grid-template-columns:660px 556px 330px 350px;gap:14px;padding:14px;
     max-width:2000px;margin:auto}
@@ -144,7 +145,7 @@
     </div>
 
     <div class="card">
-      <h2>C(t) · largest coacervate fraction <span style="letter-spacing:0;text-transform:none;color:#55607a" id="cNow">–</span></h2>
+      <h2>C(t) · coacervated fraction (M = 3) <span style="letter-spacing:0;text-transform:none;color:#55607a" id="cNow">–</span></h2>
       <canvas id="cPlot"></canvas>
       <h2 style="margin-top:12px">n(t) · number of components <span style="letter-spacing:0;text-transform:none;color:#55607a" id="nNow">–</span></h2>
       <canvas id="nPlot"></canvas>
@@ -219,24 +220,30 @@
     </div>
 
     <div class="card" id="paramCard">
-    <h2>Parameters
-      <span style="letter-spacing:0;text-transform:none">
-        <button id="btnCsv" title="Downloads the matrices of the last integrated step as CSV">⤓ CSV matrices</button>
-      </span>
-    </h2>
+      <h2>Parameters
+        <span style="letter-spacing:0;text-transform:none">
+          <button id="btnCsv" title="Downloads the matrices of the last integrated step as CSV">⤓ CSV matrices</button>
+          <button id="btnCsvSeries" title="Downloads the per-tick macro series of the current run (since New/Reset)">⤓ CSV series</button>
+        </span>
+      </h2>
     <div class="presets">
-      <button data-p="gas">◦ Gas (paper §3.1)</button>
-      <button data-p="quimero">⬡ Chimera (paper §3.2)</button>
-      <button data-p="cristal">❄ Coacervates (paper §3.3)</button>
+      <button data-p="gas">◦ Gas</button>
+      <button data-p="quimero">⬡ Chimera</button>
+      <button data-p="cristal">❄ Coacervates</button>
+    </div>
+    <div class="exprow" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
+      <button id="btnExp" class="primary" style="flex:none">▶ Run experiment series</button>
+      <label class="chk" style="margin:0">ticks/run: <input type="number" id="expTicks" value="1000" min="100" step="100" style="width:72px;background:#1a2136;color:var(--text);border:1px solid var(--border);border-radius:6px;padding:3px 6px"></label>
+      <span class="mini" id="expStatus">idle</span>
     </div>
     <p class="csvnote" style="margin-bottom:10px">Note: with mobile spatial neighbors the system synchronizes earlier than the global Kuramoto; the paper's K_θ=2.5 already crystallizes here, so the Chimera preset uses K_θ≈1.3 (sweep: R̄≈0.61, σ_R≈0.23). Lower σ_ω to see locking.</p>
     <div class="slidergrid" id="controls"></div>
-    <label class="chk"><input type="checkbox" id="chkTrails"> trails</label>
+    <label class="chk"><input type="checkbox" id="chkTrails" checked> trails</label>
     <label class="chk"><input type="checkbox" id="chkArrows" checked> velocity arrows</label>
     <label class="chk">links: <select id="selLinks">
       <option value="sel" selected>selected only</option><option value="all">all (N²)</option><option value="off">off</option>
     </select></label>
-    <label class="chk"><input type="checkbox" id="chkPhaseColors"> color by phase θ (HSV red→green→blue→red · reveals Kuramoto coupling)</label>
+    <label class="chk"><input type="checkbox" id="chkPhaseColors" checked> color by phase θ (HSV red→green→blue→red · reveals Kuramoto coupling)</label>
     <label class="chk"><input type="checkbox" id="chkInvert"> invert force</label>
     <p class="csvnote">The CSV downloads the state of the last integrated step: dist_ij, mask_ij, sin_ij (long format) + theta/omega/pos per particle, to verify against NumPy.</p>
     </div>
@@ -353,6 +360,168 @@ function reinit(newSeed){
   orderHist.length = 0;
   tick = 0; lastR = 0; lastPsi = 0;
   trackerReset();
+  macroReset();
+}
+
+const MACRO = {rows: [], rowsSizes: [], evCapt: 0, evEsc: 0, evMerg: 0, evExch: 0,
+               prevMembership: null, prevLineageSize: {}, prevCent: {}, nextLid: 0};
+
+function macroReset(){
+  MACRO.rows.length = 0; MACRO.rowsSizes.length = 0;
+  MACRO.evCapt = 0; MACRO.evEsc = 0; MACRO.evMerg = 0; MACRO.evExch = 0;
+  MACRO.prevMembership = null; MACRO.prevLineageSize = {}; MACRO.prevCent = {}; MACRO.nextLid = 0;
+}
+
+function macroTick(){
+  const N = params.N, L = params.L, link = 1.25*params.Rcol, M = 3;
+  const parent = new Int32Array(N);
+  for(let i=0;i<N;i++) parent[i] = i;
+  function find(a){ while(parent[a]!==a){ parent[a]=parent[parent[a]]; a=parent[a]; } return a; }
+  for(let i=0;i<N;i++){
+    const row = i*N;
+    for(let j=i+1;j<N;j++){
+      if(matDist[row+j] < link){
+        const a = find(i), b = find(j);
+        if(a!==b) parent[b] = a;
+      }
+    }
+  }
+  const comps = []; const map = {};
+  for(let i=0;i<N;i++){
+    const r = find(i);
+    if(map[r] === undefined){ map[r] = comps.length; comps.push([]); }
+    comps[map[r]].push(i);
+  }
+  const membership = new Int32Array(N).fill(-1);
+  const psiC = {}, sizeNow = {}, cents = {}, rcs = [];
+  for(let ci=0;ci<comps.length;ci++){
+    const members = comps[ci];
+    let zr = 0, zi = 0;
+    for(const m of members){ zr += Math.cos(theta[m]); zi += Math.sin(theta[m]); }
+    psiC[ci] = Math.atan2(zi, zr);
+    sizeNow[ci] = members.length;
+    for(const m of members) membership[m] = ci;
+    if(members.length >= M){
+      rcs.push(Math.hypot(zr,zi)/members.length);
+      const ref = members[0];
+      let cx = 0, cy = 0;
+      for(const m of members){
+        let dx = pos[2*m]-pos[2*ref], dy = pos[2*m+1]-pos[2*ref+1];
+        dx -= L*Math.round(dx/L); dy -= L*Math.round(dy/L);
+        cx += dx; cy += dy;
+      }
+      cents[ci] = [pos[2*ref]+cx/members.length, pos[2*ref]+cy/members.length];
+    }
+  }
+  const overlapsPerComp = comps.map(members => {
+    const ov = {};
+    for(const m of members){
+      const pl = MACRO.prevMembership ? MACRO.prevMembership[m] : -1;
+      if(pl !== -1 && pl !== undefined) ov[pl] = (ov[pl]||0)+1;
+    }
+    return ov;
+  });
+  const ranked = [];
+  overlapsPerComp.forEach((ov, ci) => { for(const pl in ov) ranked.push([+pl, ci, ov[pl]]); });
+  ranked.sort((a,b) => b[2]-a[2]);
+  const compLid = {}; const usedPrev = new Set();
+  for(const [pl, ci] of ranked){
+    if(usedPrev.has(pl) || compLid[ci] !== undefined) continue;
+    compLid[ci] = pl; usedPrev.add(pl);
+  }
+  const lineageSizeNow = {};
+  const drifts = [];
+  for(let ci=0;ci<comps.length;ci++){
+    const members = comps[ci];
+    let lid;
+    if(compLid[ci] !== undefined) lid = compLid[ci];
+    else lid = MACRO.nextLid++;
+    const nindiHits = new Set(Object.keys(overlapsPerComp[ci]).filter(pl => (MACRO.prevLineageSize[pl]||0) >= M)).size;
+    if(nindiHits >= 2) MACRO.evMerg += nindiHits-1;
+    for(const m of members) membership[m] = lid;
+    lineageSizeNow[lid] = members.length;
+    if(members.length >= M){
+      const pc = MACRO.prevCent[lid];
+      if(pc !== undefined){
+        let dx = cents[ci][0]-pc[0], dy = cents[ci][1]-pc[1];
+        dx -= L*Math.round(dx/L); dy -= L*Math.round(dy/L);
+        drifts.push(Math.hypot(dx,dy));
+      }
+    }
+  }
+  for(let m=0;m<N;m++){
+    const pl = MACRO.prevMembership ? MACRO.prevMembership[m] : -1;
+    const nl = membership[m];
+    if(pl === nl) continue;
+    const ps = (pl !== -1 && pl !== undefined) ? (MACRO.prevLineageSize[pl]||0) : 0;
+    const nsz = (nl !== -1) ? (lineageSizeNow[nl]||0) : 0;
+    if(pl === -1 || pl === undefined){
+      if(nsz >= M) MACRO.evCapt++;
+    } else if(nl === -1){
+      if(ps >= M) MACRO.evEsc++;
+    } else {
+      if(ps >= M && nsz >= M && lineageSizeNow[pl] !== undefined) MACRO.evExch++;
+      else if(ps < M && nsz >= M) MACRO.evCapt++;
+      else if(ps >= M && nsz < M) MACRO.evEsc++;
+    }
+  }
+  const sizes = Object.values(lineageSizeNow).filter(s => s >= M);
+  MACRO.rowsSizes.push(sizes.slice().sort((a,b)=>b-a));
+  MACRO.rows.push([tick, lastR, lastPsi,
+    sizes.length ? sizes.reduce((a,b)=>a+b,0)/N : 0,
+    sizes.reduce((a,b)=>a+b,0), sizes.length,
+    sizes.length ? Math.max(...sizes) : 0,
+    sizes.length ? sizes.reduce((a,b)=>a+b,0)/sizes.length : 0,
+    rcs.length ? rcs.reduce((a,b)=>a+b,0)/rcs.length : 0,
+    MACRO.evCapt, MACRO.evEsc, MACRO.evMerg, MACRO.evExch,
+    drifts.length ? drifts.reduce((a,b)=>a+b,0)/drifts.length : 0]);
+  MACRO.prevMembership = membership;
+  MACRO.prevLineageSize = lineageSizeNow;
+  MACRO.prevCent = cents;
+}
+
+function macroCsvText(){
+  const fp = JSON.stringify(params, (k,v) => typeof v === 'number' ? +v.toFixed(4) : v);
+  let out = `# NINDI macro series · preset fingerprint: ${fp}\n`;
+  out += `# seed=${seed} · dt=${params.dt} (Euler-Cromer, 25 ticks/s) · N=${params.N} · L=${params.L}\n`;
+  out += `# link=1.25*R_col · M=3 · event counters cumulative since run start\n`;
+  out += 'tick,R,psi,C_coacervated,N_clustered,n_clusters,max_size,mean_size,mean_Rc,captures,escapes,mergers,exchanges,mean_drift\n';
+  for(const r of MACRO.rows){
+    out += r.map(x => typeof x === 'number' ? +x.toFixed(6) : x).join(',') + '\n';
+  }
+  return out;
+}
+
+function expSummaryText(tag){
+  const rows = MACRO.rows, szs = MACRO.rowsSizes;
+  if(!rows.length) return '# NINDI run summary · (sin datos: 0 ticks integrados)';
+  const fp = JSON.stringify(params, (k,v) => typeof v === 'number' ? +v.toFixed(4) : v);
+  const lines = [`# NINDI run summary · N=${params.N} · seed=${seed} · fingerprint: ${fp}`];
+  const lineAt = (label, i) => {
+    const r = rows[i], sz = szs[i];
+    return `N=${params.N} | ${label} | tick=${r[0]} | NINDIs=${r[5]} | sizes=${sz.join('-')} | C=${r[3].toFixed(3)} | Rc=${r[8].toFixed(3)} | capt=${r[9]} esc=${r[10]} merg=${r[11]} exch=${r[12]} | drift=${r[13].toFixed(4)}`;
+  };
+  const pts = [];
+  const tC1 = rows.findIndex(r => r[3] >= 0.9999);
+  if(tC1 >= 0) pts.push(['integracion (C=1: solo NINDIs, cero particulas sueltas)', tC1]);
+  const last = rows[rows.length-1][0];
+  for(const cp of [5000, 10000]) if(cp <= last) pts.push([`t=${cp}`, rows.findIndex(r => r[0] >= cp)]);
+  pts.push(['final', rows.length-1]);
+  const seen = new Set();
+  for(const [label, i] of pts){
+    if(i < 0 || seen.has(i)) continue;
+    seen.add(i); lines.push(lineAt(label, i));
+  }
+  return lines.join('\n');
+}
+
+function downloadText(fname, text){
+  const blob = new Blob([text], {type:'text/csv'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = fname;
+  a.click();
+  URL.revokeObjectURL(a.href);
 }
 
 let repBufX = null, repBufY = null;
@@ -575,9 +744,9 @@ function trackerUpdate(){
     }
   }
   TRACK.membership = newMembership;
-  let maxSize = 0;
-  for(const q of cur) if(q.size > maxSize) maxSize = q.size;
-  TRACK.cHist.push(maxSize/N);
+  let clustered = 0;
+  for(const q of cur) if(q.size >= 3) clustered += q.size;
+  TRACK.cHist.push(clustered/N);
   TRACK.nHist.push(cur.length);
   if(TRACK.cHist.length > TRACK.histMax){ TRACK.cHist.shift(); TRACK.nHist.shift(); }
 }
@@ -832,28 +1001,34 @@ function drawHistPlot(){
   const ctx = ctxH, W = HW, H = HH;
   ctx.fillStyle = '#0d1120';
   ctx.fillRect(0,0,W,H);
-  const sizes = [...TRACK.clusters.values()].map(c=>c.size).sort((a,b)=>b-a);
-  const shown = sizes.slice(0, 26);
-  const maxS = Math.max(4, ...sizes);
+  const clus = [...TRACK.clusters.values()].sort((a,b)=>b.size-a.size);
+  const shown = clus.slice(0, 26);
+  const maxS = Math.max(4, ...clus.map(c=>c.size));
   const bw = W/Math.max(10, shown.length);
   for(let k=0;k<shown.length;k++){
-    const h = shown[k]/maxS*(H-30);
+    const cl = shown[k];
+    const h = cl.size/maxS*(H-30);
     const bx = k*bw+1, bwid = bw-2;
-    ctx.fillStyle = `hsl(${clusterHue(k+1)},60%,55%)`;
+    ctx.fillStyle = `hsl(${clusterHue(cl.id)},72%,55%)`;
     ctx.fillRect(bx, H-h-6, bwid, h);
     if(bwid > 14 && h > 16){
       ctx.fillStyle = '#000';
       ctx.font = 'bold 11px ui-monospace,monospace';
-      ctx.fillText(String(shown[k]), bx+3, H-h+10);
+      ctx.fillText(String(cl.size), bx+3, H-h+10);
     } else if(bwid > 8){
       ctx.fillStyle = '#dce3f2';
       ctx.font = '10px ui-monospace,monospace';
-      ctx.fillText(String(shown[k]), bx+2, H-h-9);
+      ctx.fillText(String(cl.size), bx+2, H-h-9);
+    }
+    if(bwid > 12){
+      ctx.fillStyle = '#8b95ad';
+      ctx.font = '9px ui-monospace,monospace';
+      ctx.fillText('#'+cl.id, bx+2, H-2);
     }
   }
   ctx.fillStyle = '#8b95ad';
   ctx.font = '10px ui-monospace,monospace';
-  ctx.fillText('coacervate sizes (sorted)', 4, 11);
+  ctx.fillText('coacervate sizes (sorted · color = cluster identity)', 4, 11);
   document.getElementById('histNow').textContent =
     TRACK.clusters.size ? `${TRACK.clusters.size} clusters · max ${maxS}` : '–';
 }
@@ -1066,7 +1241,7 @@ function updateInspector(){
   document.getElementById('inspBody').innerHTML = html;
 }
 
-function exportCsv(){
+function buildCsvText(){
   const N = params.N;
   let out = 'i,j,dist,mask,sin_dtheta\n';
   for(let i=0;i<N;i++){
@@ -1083,10 +1258,23 @@ function exportCsv(){
   for(const cl of TRACK.clusters.values()){
     out += `${cl.id},${cl.size},${cl.born},${cl.absorbed},${cl.escaped},${(cl.Rc||0).toFixed(4)},${(cl.drift*25).toFixed(4)},${cl.cent[0].toFixed(4)},${cl.cent[1].toFixed(4)}\n`;
   }
-  const blob = new Blob([out], {type:'text/csv'});
+  return out;
+}
+function sendCsvToServer(fname, text){
+  const CHUNK = 65536;
+  const total = Math.max(1, Math.ceil(text.length / CHUNK));
+  for(let p=0;p<total;p++)
+    sendJson({type:'save_csv', filename:fname, part:p, total, data:text.slice(p*CHUNK,(p+1)*CHUNK)});
+}
+function exportCsv(fname){
+  if(engine === 'gpu'){
+    sendCsvToServer(fname || 'nindis_matrices_tick'+tick+'.csv', buildCsvText());
+    return;
+  }
+  const blob = new Blob([buildCsvText()], {type:'text/csv'});
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = 'nindis_matrices_tick'+tick+'.csv';
+  a.download = fname || 'nindis_matrices_tick'+tick+'.csv';
   a.click();
   URL.revokeObjectURL(a.href);
 }
@@ -1175,12 +1363,13 @@ function wsUrl(){
 function sendJson(o){ if(ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
 
 function handleMeta(m){
-  if(m.N !== params.N){ params.N = m.N; allocHost(params.N); syncSliders(); }
+  if(m.N !== params.N || pos.length !== 2*m.N){ params.N = m.N; allocHost(params.N); syncSliders(); }
   tick = m.tick; lastR = m.R; lastPsi = m.psi;
   theta.set(m.theta); omega.set(m.omega); headings.set(m.headings);
   lastDth.set(m.dth); lastDphi.set(m.dphi); lastCount.set(m.nc);
   setDev('GPU · ' + m.device, m.device === 'cpu' ? 'transicion' : 'cristal');
   forceInsp = true;
+  expCheck();
 }
 function applyBinary(buf){
   const f = new Float32Array(buf);
@@ -1198,9 +1387,18 @@ function connectGpu(){
   const sock = new WebSocket(wsUrl());
   ws = sock;
   sock.binaryType = 'arraybuffer';
-  sock.onopen = () => sendJson({type:'reinit', params:{...params}, seed: gpuSeed});
+  sock.onopen = () => {
+    sendJson({type:'reinit', params:{...params}, seed: gpuSeed});
+    sendJson({type:'set', playing: gpuPlaying});
+  };
   sock.onmessage = ev => {
-    if(typeof ev.data === 'string') handleMeta(JSON.parse(ev.data));
+    if(typeof ev.data === 'string'){
+      const m = JSON.parse(ev.data);
+      if(m.type === 'macro_csv'){ downloadText(m.filename, m.data); }
+      else if(m.type === 'macro_summary'){ downloadText(m.filename, m.data); }
+      else if(m.type === 'export_ok'){ document.getElementById('expStatus').textContent = '✓ ' + m.filename; }
+      else handleMeta(m);
+    }
     else applyBinary(ev.data);
   };
   sock.onclose = () => {
@@ -1235,7 +1433,87 @@ document.getElementById('btnNew').addEventListener('click', () => {
   const s = Math.floor(Math.random()*1e9);
   if(engine === 'gpu') gpuReinit(s); else reinit(s);
 });
-document.getElementById('btnCsv').addEventListener('click', exportCsv);
+document.getElementById('btnCsv').addEventListener('click', () => exportCsv());
+
+const EXP = {active: false, list: [20,50,100,150,200,250,300], idx: 0, ticks: 1000, phase: 'idle', stamp: ''};
+
+function expStart(){
+  EXP.active = true; EXP.idx = 0;
+  EXP.ticks = Math.max(100, parseInt(document.getElementById('expTicks').value) || 1000);
+  const d = new Date();
+  EXP.stamp = d.getFullYear() + String(d.getMonth()+1).padStart(2,'0') + String(d.getDate()).padStart(2,'0')
+            + '_' + String(d.getHours()).padStart(2,'0') + String(d.getMinutes()).padStart(2,'0');
+  expBtnSync();
+  expLaunch();
+}
+function expLaunch(){
+  const N = EXP.list[EXP.idx];
+  Object.assign(params, presets.cristal, {N: N});
+  syncSliders();
+  chkInvert.checked = params.invertForce;
+  if(engine === 'gpu'){
+    allocHost(params.N);          // arrays al N nuevo: sin esto theta.set revienta con el estado del server
+    trackerReset();               // clusters y feed del run anterior fuera
+    orderHist.length = 0;
+    macroReset();
+    tick = 0; lastR = 0; lastPsi = 0;
+    gpuReinit();
+    sendJson({type:'set', playing:true});
+  } else { reinit(); playing = true; btnPlay.textContent = '⏸ Pause'; }
+  EXP.phase = 'running';
+  expBtnSync();
+}
+function expCheck(){
+  if(!EXP.active || EXP.phase !== 'running') return;
+  document.getElementById('expStatus').textContent =
+    `run ${EXP.idx+1}/${EXP.list.length} · N=${params.N} · tick ${tick}/${EXP.ticks}`;
+  if(tick < EXP.ticks) return;
+  EXP.phase = 'exporting';
+  if(engine === 'gpu') sendJson({type:'set', playing:false});
+  else playing = false;
+  btnPlay.textContent = '▶ Play';
+  const tag = `N${params.N}_${EXP.stamp}`;
+  if(engine === 'gpu'){
+    try{
+      sendJson({type:'export_macro', tag: tag});
+      sendJson({type:'export_summary', tag: tag});
+      trackerUpdate();
+      sendCsvToServer(`nindis_exp_${tag}_matrices.csv`, buildCsvText());
+    }catch(e){ console.error('export falló · la serie continúa:', e); }
+  } else {
+    downloadText(`nindis_exp_${tag}_series.csv`, macroCsvText());
+    downloadText(`nindis_exp_${tag}_resumen.txt`, expSummaryText(tag));
+    exportCsv(`nindis_exp_${tag}_matrices.csv`);
+  }
+  document.getElementById('expStatus').textContent = `run ${EXP.idx+1}/${EXP.list.length} · N=${params.N} · exported ✓`;
+  setTimeout(() => {
+    EXP.idx++;
+    if(EXP.idx >= EXP.list.length){
+      EXP.active = false; EXP.phase = 'idle';
+      document.getElementById('expStatus').textContent = 'series complete (7 runs)';
+      expBtnSync();
+    } else expLaunch();
+  }, 2000);
+}
+const btnExp = document.getElementById('btnExp');
+function expBtnSync(){
+  if(EXP.active){
+    btnExp.classList.add('running');
+    btnExp.textContent = `■ Stop series · run ${EXP.idx+1}/${EXP.list.length}`;
+  } else {
+    btnExp.classList.remove('running');
+    btnExp.textContent = '▶ Run experiment series';
+  }
+}
+btnExp.addEventListener('click', () => {
+  if(EXP.active){ EXP.active = false; EXP.phase = 'idle';
+    document.getElementById('expStatus').textContent = 'cancelled'; expBtnSync(); return; }
+  expStart();
+});
+document.getElementById('btnCsvSeries').addEventListener('click', () => {
+  if(engine === 'gpu') sendJson({type:'export_macro'});
+  else downloadText(`nindis_macro_N${params.N}_seed${seed}_t${tick}.csv`, macroCsvText());
+});
 
 const selEngine = document.getElementById('selEngine');
 selEngine.addEventListener('change', () => {
@@ -1319,19 +1597,21 @@ syncSliders();
 function frame(){
   if(engine === 'js'){
     if(playing){
-      for(let s=0;s<params.stepsPerFrame;s++) step();
+      for(let s=0;s<params.stepsPerFrame;s++){ step(); macroTick(); }
     } else if(stepOnce){
       step();
+      macroTick();
     }
     stepOnce = false;
   }
+  expCheck();
   trackerUpdate();
   updateContactPanel();
   drawSpace();
   drawOrder();
   drawPhasor();
   drawMatrices();
-  drawLinePlot(ctxC, CW2, CH2, TRACK.cHist, 1.0, '#34d399', 'rgba(52,211,153,0.10)', 'C(t) largest coacervate / N');
+  drawLinePlot(ctxC, CW2, CH2, TRACK.cHist, 1.0, '#34d399', 'rgba(52,211,153,0.10)', 'C(t) coacervated fraction / N');
   drawLinePlot(ctxN, CW2, 64, TRACK.nHist, params.N, '#7dd3fc', 'rgba(125,211,252,0.10)', 'n(t) components');
   drawHistPlot();
   updateClusterPanel();
