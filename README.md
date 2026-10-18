@@ -1,5 +1,7 @@
 # NINDI — Interactive Simulator (code bundle)
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.23448323.svg)](https://doi.org/10.5281/zenodo.23448323)
+
 Code and data accompanying the paper **"NINDI: Morphogenic Modeling via Spatial Phase Automata — Emergent Coacervate Structures and Phase-Gated Steering in Mobile Kuramoto Networks"** (IA-ismo LAB).
 
 NINDI (*Non-symbolic Internal-phase Navigation for Dynamical Individuals*) is a continuous, gridless spatial automaton: active particles modulate their heading angular velocity in direct response to local Kuramoto phase dissonance, at strictly constant cruising speed. The same rule that drives the particles synthesizes the emergent macro-entities — self-assembled coacervates: **the NINDIs**.
@@ -66,5 +68,5 @@ This code and the data pipelines that produced `data/` were co-developed with th
 ## Citation & DOI
 
 - Paper: *NINDI: Morphogenic Modeling via Spatial Phase Automata* (preprint, arXiv — DOI to be assigned).
-- Code: this repository is mirrored on Zenodo with a versioned DOI (to be assigned).
+- Code: archived on Zenodo — [DOI 10.5281/zenodo.23448323](https://doi.org/10.5281/zenodo.23448323) (versioned: the current release is v1.1.0).
 - Contact: IA-ismo LAB — Alicia Colmenero Fernández.
